@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --background: #07080c;
+  --foreground: #f4f1ea;
+  --card: #12141c;
+  --card-foreground: #f4f1ea;
+  --popover: #161922;
+  --popover-foreground: #f4f1ea;
+  --primary: #ffb020;
+  --primary-foreground: #1a1203;
+  --secondary: #222633;
+  --secondary-foreground: #f4f1ea;
+  --muted: #222633;
+  --muted-foreground: #a39e93;
+  --accent: #1c2433;
+  --accent-foreground: #f4f1ea;
+  --destructive: #ff5d4a;
+  --border: #2c3140;
+  --input: #2c3140;
+  --ring: #ffb020;
+  --radius: 0.9rem;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+body {
+  margin: 0;
+  overscroll-behavior: none;
+}
+
+button, input { font: inherit; }
+
+::selection { background: #ffb02055; }
