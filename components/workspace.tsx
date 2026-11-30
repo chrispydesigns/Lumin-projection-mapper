@@ -24,6 +24,8 @@ import {
 } from "@/lib/homography";
 import { livePlayback, openExternal, publishLive } from "@/lib/live";
 import { paintSurfaces, resolveContent, samplePlayback } from "@/lib/playback";
+import { AiScenes } from "@/components/ai-scenes";
+import { readXaiKey } from "@/lib/xai";
 import { rasterFromBlob } from "@/lib/photo";
 import { detectSurfaces, segmentAtPoint } from "@/lib/segment";
 import type { Content, Point, Surface, SurfaceKind } from "@/lib/types";
@@ -252,9 +254,11 @@ function ContentStep() {
   const data = project.record!.data;
   const scene = data.scenes.find((item) => item.id === data.activeSceneId) ?? data.scenes[0];
   const [target, setTarget] = useState<string>(data.surfaces[0]?.id ?? "backdrop");
+  const [cinematic, setCinematic] = useState(() => Boolean(readXaiKey()) || Boolean(data.scenePlate));
   const surface = data.surfaces.find((item) => item.id === target);
   const content: Content = target === "backdrop" ? data.backdrop ?? defaultContent("wall") : surface ? resolveContent(surface, scene) : defaultContent("wall");
   const fileRef = useRef<HTMLInputElement>(null);
+  const fitted = Boolean(data.scenePlate) || cinematic;
 
   function apply(next: Content) {
     project.setContent(target, next);
@@ -262,7 +266,7 @@ function ContentStep() {
 
   return (
     <section className="flex h-full flex-col overflow-y-auto">
-      <div className="aspect-video w-full bg-black">
+      <div className="sticky top-0 z-10 aspect-video w-full bg-black">
         <GlView
           photoUrl={project.photoUrl}
           media={project.mediaSources}
@@ -291,10 +295,13 @@ function ContentStep() {
           </Chip>
         ))}
       </div>
+      <AiScenes onKey={() => setCinematic(Boolean(readXaiKey()) || Boolean(project.record?.data.scenePlate))} />
       <div className="px-3 pt-3">
-        <p className="text-xs font-semibold tracking-wide text-primary uppercase">Auto-design</p>
+        <p className="text-xs font-semibold tracking-wide text-primary uppercase">{fitted ? "Procedural fallback" : "Auto-design"}</p>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          Builds a playlist from these polygons. Windows switch on in label order, light chases the real edges, and brick stays glued to the wall.
+          {fitted
+            ? "These looks play on top of a fitted scene when one is saved, and stand alone when it is not."
+            : "Builds a playlist from these polygons. Windows switch on in label order, light chases the real edges, and brick stays glued to the wall."}
         </p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {SHOW_THEMES.map((theme) => (

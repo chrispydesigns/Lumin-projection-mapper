@@ -35,6 +35,20 @@ export type EffectId =
   | "strobe"
   | "pulse";
 
+export type SceneMotion = "kenburns" | "parallax" | "flicker" | "video";
+
+/** How a full-facade plate is sampled in rectified photo space. */
+export type FacadeFit = {
+  quad: [Point, Point, Point, Point];
+  x: number;
+  y: number;
+  scale: number;
+  /** 0 Ken Burns, 1 parallax, 2 flicker, 3 locked to the clip. */
+  motion: number;
+  /** Strength of the procedural pass drawn over the plate. */
+  overlay: number;
+};
+
 export type Content = {
   kind: "color" | "gradient" | "image" | "video" | "effect";
   effect: EffectId;
@@ -44,6 +58,21 @@ export type Content = {
   opacity: number;
   blend: BlendMode;
   mediaId?: string;
+  fit?: FacadeFit;
+};
+
+/** A generated or imported picture locked to the facade quad. */
+export type ScenePlate = {
+  mediaId: string;
+  mediaKind: "image" | "video";
+  motion: SceneMotion;
+  x: number;
+  y: number;
+  scale: number;
+  opacity: number;
+  quad: [Point, Point, Point, Point];
+  presetId?: string;
+  prompt?: string;
 };
 
 export type Surface = {
@@ -78,6 +107,7 @@ export type Scene = {
   /** Per-surface content. Missing ids follow the base look on the surface. */
   overrides: Record<string, Content>;
   customized: boolean;
+  plate?: ScenePlate;
 };
 
 export type CalPreset = {
@@ -98,6 +128,8 @@ export type ProjectData = {
   presets: CalPreset[];
   scenes: Scene[];
   activeSceneId: string;
+  /** Last fitted scene plate. Auto-design uses it when it is set. */
+  scenePlate?: ScenePlate | null;
 };
 
 export type MediaAsset = {

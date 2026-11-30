@@ -1,6 +1,6 @@
 import { MARKER_LAYOUT } from "./autocal";
 import { bboxOf, centroid, subdivideClosed, triangulate } from "./geometry";
-import { mapPoint, meshActive } from "./homography";
+import { applyH, homography, mapPoint, meshActive, unitQuad } from "./homography";
 import type { BlendMode, Calibration, Content, Point, SurfaceKind } from "./types";
 import { hexToRgb } from "./utils";
 
@@ -59,6 +59,7 @@ uniform float uOpacity;
 uniform vec4 uBox;
 uniform float uSeed;
 uniform float uCount;
+uniform vec4 uAlign;
 uniform sampler2D uTex;
 varying vec2 vUv;
 
@@ -93,6 +94,30 @@ void main() {
     float bulb = smoothstep(0.2, 0.02, abs(fract(vUv.y * 16.0 - t * 0.42) - 0.5));
     float tw = 0.65 + 0.35 * sin(t * 2.4 + vUv.y * 28.0 + audio * 4.0);
     gl_FragColor = vec4(mix(uColor2, uColor, bulb) * tw, ribbon * (0.18 + bulb) * uOpacity);
+    return;
+  }
+  if (uMode > 23.5 && uMode < 24.5) {
+    vec2 ruv = vUv;
+    float motion = uAlign.w;
+    float sc = max(0.25, uAlign.z);
+    float zoom = 1.0;
+    vec2 drift = vec2(0.0);
+    float flick = 1.0;
+    float tt = uTime * max(0.05, uSpeed);
+    if (motion < 0.5) {
+      zoom = 1.0 + 0.055 * sin(tt * 0.33);
+      drift = vec2(0.016 * sin(tt * 0.21), 0.01 * cos(tt * 0.17));
+    } else if (motion < 1.5) {
+      float depth = clamp(uSeed, 0.0, 1.0);
+      drift = vec2(0.02 * sin(tt * 0.45) * depth, 0.008 * cos(tt * 0.28) * depth);
+      zoom = 1.02;
+    } else if (motion < 2.5) {
+      flick = 0.78 + 0.22 * abs(sin(tt * 6.0 + uSeed * 4.0));
+    }
+    ruv = (ruv - 0.5) / (sc * zoom) + 0.5 - vec2(uAlign.x, uAlign.y) + drift;
+    vec4 plate = texture2D(uTex, vec2(ruv.x, 1.0 - ruv.y));
+    float inside = step(0.0, ruv.x) * step(ruv.x, 1.0) * step(0.0, ruv.y) * step(ruv.y, 1.0);
+    gl_FragColor = vec4(plate.rgb, plate.a * uOpacity * flick * inside);
     return;
   }
   vec2 photo = vUv;
@@ -263,7 +288,36 @@ void main() {
 
 const PHOTO_PATTERNS = new Set<Content["effect"]>(["brick", "panels", "crack", "crumble", "melt", "blueprint"]);
 
+function isFacadePlate(content: Content): boolean {
+  return Boolean(content.fit && (content.kind === "image" || content.kind === "video"));
+}
+
+function depthOf(kind: SurfaceKind): number {
+  switch (kind) {
+    case "window":
+      return 1;
+    case "door":
+      return 0.75;
+    case "trim":
+      return 0.55;
+    case "roof":
+      return 0.4;
+    case "garage":
+      return 0.3;
+    default:
+      return 0.12;
+  }
+}
+
+function mediaReady(source: TexImageSource | null | undefined): boolean {
+  if (!source) return false;
+  if (typeof HTMLImageElement !== "undefined" && source instanceof HTMLImageElement) return source.complete && source.naturalWidth > 0;
+  if (typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement) return source.readyState >= 2;
+  return true;
+}
+
 function modeOf(content: Content): number {
+  if (content.fit && (content.kind === "image" || content.kind === "video")) return 24;
   if (content.kind === "image" || content.kind === "video") return 11;
   switch (content.effect) {
     case "gradient":
@@ -440,6 +494,10 @@ export class ProjectorRenderer {
       if (surface.points.length < 3 || surface.content.opacity <= 0.001) continue;
       const fx = surface.content.effect;
       const seed = seeds.get(baseId(surface.id)) ?? { index: 0, count: 1 };
+      if (isFacadePlate(surface.content)) {
+        this.drawFacade(surface, frame, time, seed.index, seed.count);
+        continue;
+      }
       if (fx === "extrude") {
         this.drawExtrusion(surface.points, surface.content, frame.calibration, time, frame.audio);
         continue;
@@ -487,8 +545,11 @@ export class ProjectorRenderer {
   private textureFor(source: TexImageSource | null): WebGLTexture {
     const gl = this.gl;
     if (!source) return this.white;
+    if (typeof HTMLImageElement !== "undefined" && source instanceof HTMLImageElement && (!source.complete || source.naturalWidth === 0)) {
+      return this.white;
+    }
     let texture = this.textures.get(source);
-    const video = source instanceof HTMLVideoElement ? source : null;
+    const video = typeof HTMLVideoElement !== "undefined" && source instanceof HTMLVideoElement ? source : null;
     if (!texture) {
       const created = gl.createTexture();
       if (!created) return this.white;
@@ -558,6 +619,39 @@ export class ProjectorRenderer {
     });
   }
 
+  private drawFacade(surface: DrawSurface, frame: RenderFrame, time: number, index: number, count: number) {
+    const content = surface.content;
+    const media = content.mediaId ? frame.media.get(content.mediaId) ?? null : null;
+    const fx = content.effect;
+    const overlay: Content = {
+      ...content,
+      kind: "effect",
+      fit: undefined,
+      mediaId: undefined,
+      blend: "add",
+      opacity: content.fit?.overlay ?? 0.4,
+    };
+    if (!mediaReady(media)) {
+      this.drawContent(surface.points, { ...overlay, opacity: Math.max(content.opacity, 0.8), blend: content.blend }, frame.calibration, frame, time, true, index, count);
+      return;
+    }
+    this.drawContent(
+      surface.points,
+      { ...content, blend: "normal" },
+      frame.calibration,
+      frame,
+      time,
+      true,
+      depthOf(surface.kind),
+      1,
+    );
+    if ((overlay.opacity ?? 0) <= 0.02 || fx === "solid" || fx === "chase" || fx === "roofline" || fx === "edge") {
+      if (fx === "extrude") this.drawExtrusion(surface.points, { ...content, opacity: overlay.opacity }, frame.calibration, time, frame.audio);
+      return;
+    }
+    this.drawContent(surface.points, overlay, frame.calibration, frame, time, true, index, count);
+  }
+
   private drawContent(
     photoPoints: Point[],
     content: Content,
@@ -570,8 +664,10 @@ export class ProjectorRenderer {
     pixelOffset: Point = { x: 0, y: 0 },
   ) {
     const box = bboxOf(photoPoints);
+    const fitted = Boolean(content.fit && (content.kind === "image" || content.kind === "video"));
+    const plateH = fitted && content.fit ? homography(content.fit.quad, unitQuad()) : null;
     const patterned = PHOTO_PATTERNS.has(content.effect) && photoPoints.length <= 28;
-    const source = patterned || meshActive(cal.mesh) ? subdivideClosed(photoPoints, 0.08) : photoPoints;
+    const source = plateH || patterned || meshActive(cal.mesh) ? subdivideClosed(photoPoints, 0.07) : photoPoints;
     const tris = triangulate(source);
     if (tris.length < 3) return;
     const positions: number[] = [];
@@ -580,13 +676,14 @@ export class ProjectorRenderer {
       const photo = tris[i];
       const mapped = mapPoint(photo, cal);
       positions.push(mapped.x * this.width + pixelOffset.x, mapped.y * this.height + pixelOffset.y);
-      uvs.push(photo.x, photo.y);
+      const uv = plateH ? applyH(plateH, photo) : photo;
+      uvs.push(uv.x, uv.y);
     }
     const media = content.mediaId ? frame.media.get(content.mediaId) ?? null : null;
     const texture = content.kind === "image" || content.kind === "video" ? this.textureFor(media) : this.white;
     const paint = () =>
       this.paint(this.effect, positions, uvs, {
-        mode: modeOf(content),
+        mode: plateH ? 24 : modeOf(content.fit ? { ...content, fit: undefined } : content),
         color: hexToRgb(content.color),
         color2: hexToRgb(content.color2),
         speed: content.speed,
@@ -598,6 +695,7 @@ export class ProjectorRenderer {
         box: [box.minX, box.minY, box.maxX, box.maxY],
         seed,
         count,
+        align: content.fit ? [content.fit.x, content.fit.y, content.fit.scale || 1, content.fit.motion] : undefined,
       });
     if (!masked) {
       paint();
@@ -890,6 +988,7 @@ export class ProjectorRenderer {
       box?: [number, number, number, number];
       seed?: number;
       count?: number;
+      align?: [number, number, number, number];
     },
   ) {
     if (positions.length < 6) return;
@@ -916,6 +1015,8 @@ export class ProjectorRenderer {
       gl.uniform4f(gl.getUniformLocation(prog, "uBox"), box[0], box[1], box[2], box[3]);
       gl.uniform1f(gl.getUniformLocation(prog, "uSeed"), opts.seed ?? 0);
       gl.uniform1f(gl.getUniformLocation(prog, "uCount"), opts.count ?? 1);
+      const align = opts.align ?? [0, 0, 1, 3];
+      gl.uniform4f(gl.getUniformLocation(prog, "uAlign"), align[0], align[1], align[2], align[3]);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, opts.texture);
       gl.uniform1i(gl.getUniformLocation(prog, "uTex"), 0);

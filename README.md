@@ -38,7 +38,7 @@ Shoot the house photo from the projector’s point of view, at night, with the p
 
 1. **Capture.** Take a photo, upload one, or open the sample house.
 2. **Map.** Detect surfaces, or tap a window to grow a mask. Drag corners. Add a box or a free polygon. Undo is on this step.
-3. **Content.** Assign a look per surface, or tap **Auto-design** and pick Halloween, Christmas, Party, or 4th of July. That builds a playlist from the polygons you already drew.
+3. **Content.** Assign a look per surface, build an **AI scene** that is fitted to the mapped house, or tap **Auto-design** and pick Halloween, Christmas, Party, or 4th of July. Auto-design builds a playlist from the polygons you already drew. When a scene image is saved, those procedural looks sit on top of it.
 4. **Align.** Drag the four amber corners until the outlines sit on the real house. Nudge, scale, and rotate move every surface together. **Quick realign** is the same four corners and nothing else — masks, media, and the playlist stay put. Save a preset after it looks right. Mesh tweak is for a bow the four corners cannot fix.
 5. **Show.** Play the playlist, loop it, or let the mic push the brightness. Fullscreen hides the chrome and asks the phone to stay awake.
 
@@ -56,6 +56,14 @@ These looks are drawn from the polygon and its label, not from a picture clipped
 Auto-design writes three scenes for the theme and does not move any vertex. Quick realign still only changes the calibration.
 
 The first visit also downloads an optional segmentation model (SegFormer, in the browser) the first time you tap **AI segment**. After that it is cached. **Detect** and **Tap mask** do not need it, which is what you want if the car has no signal.
+
+## AI scenes
+
+Content has an **AI scenes** section. It straightens the mapped facade (the same frame as **Export facade**) and asks Grok Imagine to restyle that photo without moving windows, doors, or the roofline. The result is sampled in that rectified space, then the existing calibration homography throws it onto the projector. Each surface mask shows its own region, so a ghost drawn in a window stays in that window. Nudge, scale, and opacity slide the plate if the model drifts. Ken Burns, parallax, and flicker animate a still. **Make a 5s clip** sends the still to image-to-video.
+
+Models, called in the browser: `grok-imagine-image-2.0` (`POST /v1/images/edits`) and `grok-imagine-video-1.5` (`POST /v1/videos/generations`, then poll `GET /v1/videos/{id}`). `api.x.ai` responds to a browser preflight with `Access-Control-Allow-Origin: *`, so no server is required. Image bytes come back as base64. A finished video is a temporary URL; if that host omits CORS, the still stays fitted and the link is shown so you can import the file. The xAI key is saved only in `localStorage` on the phone and is not part of the project.
+
+**Preview demo** paints a cinematic stand-in on the phone, with no API call, so you can check the fit. **Import scene image/video** loads a picture made elsewhere from the exported facade. Plates are stored in IndexedDB with the project and play offline in Show.
 
 ## Projects
 

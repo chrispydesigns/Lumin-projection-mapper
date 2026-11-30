@@ -1,4 +1,5 @@
 import { cloneContent, defaultContent, makeContent } from "./content";
+import { clonePlate } from "./scenes";
 import { cloneCalibration, defaultCalibration } from "./homography";
 import type { SurfaceDraft } from "./segment";
 import type { Calibration, Content, ProjectData, Scene, Surface, SurfaceKind } from "./types";
@@ -110,6 +111,7 @@ export function duplicateScene(scene: Scene, name: string): Scene {
     id: uid("scn"),
     name,
     overrides: Object.fromEntries(Object.entries(scene.overrides).map(([id, content]) => [id, cloneContent(content)])),
+    plate: scene.plate ? clonePlate(scene.plate) : undefined,
   };
 }
 

@@ -9,8 +9,9 @@ import { rasterFromBlob, thumbFromBlob } from "@/lib/photo";
 import { createProject, customizeScene, duplicateScene, emptyScene, presetFromCalibration } from "@/lib/project";
 import { withBase } from "@/lib/base-path";
 import { designShow, type ShowTheme } from "@/lib/design";
+import { currentPlate, realignScenes } from "@/lib/scenes";
 import { detectSurfaces } from "@/lib/segment";
-import type { Calibration, Content, MediaAsset, ProjectData, ProjectRecord, ProjectSummary, Scene, Step, Surface } from "@/lib/types";
+import type { Calibration, Content, MediaAsset, ProjectData, ProjectRecord, ProjectSummary, Scene, ScenePlate, Step, Surface } from "@/lib/types";
 import { downloadBlob, safeName, uid } from "@/lib/utils";
 
 type MediaSource = { id: string; url: string; mime: string; name: string };
@@ -54,6 +55,9 @@ type ProjectContextValue = {
   applyDesign: (theme: ShowTheme) => void;
   importFile: (file: File) => Promise<void>;
   exportCurrent: () => Promise<void>;
+  setBusy: (busy: string | null) => void;
+  commitShow: (projectId: string, assets: MediaAsset[], scenes: Scene[], plate: ScenePlate) => Promise<boolean>;
+  realignShow: (patch: Partial<Pick<ScenePlate, "x" | "y" | "scale" | "opacity" | "motion">>) => void;
 };
 
 const ProjectContext = createContext<ProjectContextValue | null>(null);
@@ -135,10 +139,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  async function remember(next: ProjectRecord) {
+  async function persist(next: ProjectRecord) {
     dirty.current = false;
-    history.current = [];
-    setCanUndo(false);
     setRecord(next);
     syncMedia(next);
     try {
@@ -149,6 +151,12 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       setSaveState("local");
       setNotice("Couldn't write to on-phone storage. Export the project before you leave.");
     }
+  }
+
+  async function remember(next: ProjectRecord) {
+    history.current = [];
+    setCanUndo(false);
+    await persist(next);
   }
 
   async function build(blob: Blob, name: string, previous?: ProjectRecord) {
@@ -322,8 +330,34 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       applyDesign: (theme: ShowTheme) => {
         const live = recordRef.current;
         if (!live) return;
-        const scenes = designShow(live.data.surfaces, theme);
-        updateData({ scenes, activeSceneId: scenes[0]?.id ?? live.data.activeSceneId });
+        const plate = currentPlate(live.data);
+        const scenes = designShow(live.data.surfaces, theme, plate);
+        updateData({ scenes, activeSceneId: scenes[0]?.id ?? live.data.activeSceneId, scenePlate: plate });
+      },
+      setBusy,
+      commitShow: async (projectId, assets, scenes, plate) => {
+        const live = recordRef.current;
+        if (!live || live.data.id !== projectId) return false;
+        const media = [...live.media.filter((item) => !assets.some((asset) => asset.id === item.id)), ...assets];
+        await persist({
+          ...live,
+          media,
+          data: {
+            ...live.data,
+            scenes,
+            activeSceneId: scenes[0]?.id ?? live.data.activeSceneId,
+            scenePlate: plate,
+            updatedAt: Date.now(),
+          },
+        });
+        return recordRef.current?.data.id === projectId;
+      },
+      realignShow: (patch) => {
+        const live = recordRef.current;
+        if (!live) return;
+        const scenes = realignScenes(live.data.scenes, live.data.surfaces, patch);
+        const base = currentPlate(live.data);
+        updateData({ scenes, scenePlate: base ? { ...base, ...patch } : (scenes.find((scene) => scene.plate)?.plate ?? null) });
       },
       setContent: (target: string, content: Content) => {
         const live = recordRef.current;

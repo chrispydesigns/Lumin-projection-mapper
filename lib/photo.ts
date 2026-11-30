@@ -16,6 +16,18 @@ export async function rasterFromBlob(blob: Blob): Promise<Raster> {
   }
 }
 
+export function rasterToBlob(raster: Raster, type = "image/jpeg", quality = 0.86): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = raster.width;
+  canvas.height = raster.height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return Promise.reject(new Error("Could not encode the image"));
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(raster.data), raster.width, raster.height), 0, 0);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Could not encode the image"))), type, quality);
+  });
+}
+
 export function thumbFromBlob(blob: Blob): Promise<Blob> {
   return createImageBitmap(blob).then(
     (bitmap) =>

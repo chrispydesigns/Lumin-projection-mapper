@@ -242,6 +242,7 @@ function HelpDialog() {
           <p>Park facing the facade. Put the projector on a stable box or the dash, as square to the house as you can. Brightness up, dynamic contrast off, optical keystone near zero. Lumen does the warp.</p>
           <p>The A15’s USB-C port does not send video, so a plain USB-C to HDMI adapter will stay dark. Use Smart View or a Chromecast / Miracast stick in the projector’s HDMI port. If the phone screen is mirrored, fullscreen Show is the picture the house sees. If the browser can open a second display, the phone stays the controller.</p>
           <p>Charge the phone if you can. Turn off battery saver and auto-rotate before you align. Photograph the house from the projector’s point of view, map the surfaces, then drag the four corners until the outlines sit on the real windows. If the car rolls, use Quick realign. The masks and the playlist stay put.</p>
+          <p>On Content, AI scenes restyle a straightened photo of this house with Grok Imagine. The key stays on the phone. If you would rather make the picture elsewhere, export the facade and import the result. The windows, door, and roof each show their own part of that picture.</p>
         </div>
       </DialogContent>
     </Dialog>

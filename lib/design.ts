@@ -1,6 +1,7 @@
 import { centroid } from "./geometry";
 import { makeContent } from "./content";
-import type { Content, Scene, Surface } from "./types";
+import { withPlate } from "./scenes";
+import type { Content, Scene, SceneMotion, ScenePlate, Surface } from "./types";
 import { uid } from "./utils";
 
 export type ShowTheme = "halloween" | "christmas" | "party" | "july4";
@@ -169,8 +170,8 @@ const THEMES: Record<ShowTheme, { name: string; duration: number; look: Look }[]
 };
 
 /** Build a playlist from the current polygons and their labels. Points are not copied or moved. */
-export function designShow(surfaces: Surface[], theme: ShowTheme): Scene[] {
-  return THEMES[theme].map((scene) => ({
+export function designShow(surfaces: Surface[], theme: ShowTheme, plate?: ScenePlate | null): Scene[] {
+  const made = THEMES[theme].map((scene) => ({
     id: uid("scn"),
     name: scene.name,
     duration: scene.duration,
@@ -180,4 +181,9 @@ export function designShow(surfaces: Surface[], theme: ShowTheme): Scene[] {
       surfaces.map((surface) => [surface.id, scene.look(surface, windowIndex(surfaces, surface))]),
     ),
   }));
+  if (!plate) return made;
+  const motions: SceneMotion[] = plate.mediaKind === "video" ? ["video", "video", "video"] : ["kenburns", "parallax", "flicker"];
+  return made.map((scene, index) =>
+    withPlate(scene, surfaces, { ...plate, motion: motions[index] ?? plate.motion }, index === 0 ? 0.85 : index === 2 ? 1.08 : 1),
+  );
 }

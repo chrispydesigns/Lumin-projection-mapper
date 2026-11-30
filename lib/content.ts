@@ -142,5 +142,18 @@ export function contentForEffect(current: Content, effect: EffectId): Content {
 }
 
 export function cloneContent(content: Content): Content {
-  return { ...content };
+  if (!content.fit) return { ...content };
+  const [a, b, c, d] = content.fit.quad;
+  return {
+    ...content,
+    fit: {
+      ...content.fit,
+      quad: [
+        { x: a.x, y: a.y },
+        { x: b.x, y: b.y },
+        { x: c.x, y: c.y },
+        { x: d.x, y: d.y },
+      ],
+    },
+  };
 }
